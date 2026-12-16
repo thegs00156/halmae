@@ -122,6 +122,11 @@
   <div id="events"></div>
   <button class="small" id="addEvent">+ 일정 추가</button>
 
+  <h3>기본 정보 / 자주 묻는 질문</h3>
+  <p class="hint">할머니가 물어보실 만한 걸 적어둬. 예) 질문 단어: <b>나이, 몇 살</b> → 대답: "할머니는 아흔 한 살이세요." / 질문 단어: <b>고향</b> → "고향은 ○○예요." / <b>약</b> → "약은 아침 식사 후에 드세요."</p>
+  <div id="faq"></div>
+  <button class="small" id="addFaq">+ 질문 추가</button>
+
   <h3>잠금 / 백업</h3>
   <label>설정 비밀번호 (숫자 4자리, 선택)</label><input id="s_pin" inputmode="numeric" maxlength="4">
   <label>백업 / 다른 폰으로 옮기기</label>
@@ -139,7 +144,7 @@ const KEY = 'halmae.v2';
 const DAYS = ['일','월','화','수','목','금','토'];
 const defaults = {
   name:'할머니', here:'', hereDesc:'', voiceURI:'', rate:0.9, pitch:1.0, hereDesc:'', comfort:'걱정 마세요. 가족들이 다 곁에 있어요. 모두 할머니를 사랑해요.', phone:'', pin:'',
-  members:[], events:[]
+  members:[], events:[], faq:[]
 };
 let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}'));
 const $ = id => document.getElementById(id);
@@ -178,6 +183,14 @@ function timeText(hhmm) {
   return `${partOfDay(h)} ${h12}시${m?' '+m+'분':''}`;
 }
 const toMin = hhmm => { const [h,m] = hhmm.split(':').map(Number); return h*60+m; };
+const nowMin = () => { const d = new Date(); return d.getHours()*60+d.getMinutes(); };
+function relText(diff) {            // diff: 지금부터 몇 분 뒤
+  if (diff < 2) return '곧';
+  if (diff < 60) return `${Math.round(diff/5)*5||diff}분 뒤`;
+  const h = Math.floor(diff/60), m = Math.round((diff%60)/5)*5;
+  return m===0 || m===60 ? `${m===60?h+1:h}시간 뒤` : `${h}시간 ${m}분 뒤`;
+}
+const untilText = hhmm => { const d = toMin(hhmm)-nowMin(); return d>0 ? `${relText(d)}인 ${timeText(hhmm)}` : timeText(hhmm); };
 const josa = (w,a,b) => { const c = w.charCodeAt(w.length-1)-0xAC00; return (c>=0&&c<=11171&&c%28!==0)?a:b; };
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function dayLabel(dateStr) {
@@ -216,7 +229,7 @@ function nowLine(m) {
     s = r ? `${n}${W} 지금 ${act(r)||'바쁜 시간이에요'}.` : `${n}${W} 지금은 따로 정해진 일이 없어서, 편하게 지내고 있을 거예요.`;
   }
   const nx = nextRoutine(m);
-  if (nx && act(nx)) s += ` ${timeText(nx.start)}에는 ${act(nx)}.`;
+  if (nx && act(nx)) s += ` ${untilText(nx.start)}에 ${act(nx)}.`;
   return s;
 }
 function eventsFor(m, from, to) {
@@ -225,7 +238,11 @@ function eventsFor(m, from, to) {
     .filter(e => !m || !e.who || nospace(e.who).includes(nospace(m.name)) || (m.call && nospace(e.who).includes(nospace(m.call))) || (m.name && nospace(m.name).includes(nospace(e.who))))
     .sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 }
-const evLine = e => `${dayLabel(e.date)} ${e.time?timeText(e.time)+' ':''}${e.who?e.who+' ':''}${e.text}`;
+const evLine = e => {
+  const today = e.date === ymd(new Date());
+  const t = e.time ? (today ? untilText(e.time) : timeText(e.time)) : '';
+  return `${today && e.time ? '' : dayLabel(e.date)+' '}${t?t+'에 ':''}${e.who?e.who+' ':''}${e.text}`.replace(/\s+/g,' ').trim();
+};
 
 /* ---------- 대답 ---------- */
 function answerWhere() {
@@ -247,9 +264,9 @@ function answerEveryone() {
 function answerToday() {
   const d = new Date(), dow = d.getDay(), t = ymd(d);
   const items = [];
-  S.events.filter(e => e.date === t).forEach(e => items.push([e.time||'00:00', `${e.time?timeText(e.time)+' ':''}${e.who?e.who+' ':''}${e.text}`]));
+  S.events.filter(e => e.date === t).forEach(e => items.push([e.time||'00:00', `${e.time?untilText(e.time)+'에 ':''}${e.who?e.who+' ':''}${e.text}`]));
   people().forEach(m => routinesOn(m, dow).forEach(r =>
-    items.push([r.start, `${timeText(r.start)}~${timeText(r.end)} ${named(m)} ${r.where||''} ${r.doing||''}`.replace(/\s+/g,' ').trim()])));
+    items.push([r.start, `${toMin(r.start)>nowMin()?untilText(r.start):timeText(r.start)}부터 ${named(m)} ${r.where?r.where+(r.doing?'에서':'에 있어요'):''} ${r.doing||''}`.replace(/\s+/g,' ').trim()])));
   items.sort((a,b) => a[0].localeCompare(b[0]));
   const head = `오늘은 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[dow]}요일이고, 지금은 ${timeText(d.getHours()+':'+d.getMinutes())}이에요.`;
   return items.length ? head+'\n'+items.map(i=>'· '+i[1]).join('\n') : head+'\n오늘은 특별한 일정 없이 편하게 쉬어요.';
@@ -269,6 +286,10 @@ function answer(q) {
   q = nospace(q);
   const hit = people().find(m => (m.name && q.includes(nospace(m.name))) || (m.call && q.includes(nospace(m.call))));
   if (hit) return /계획|예정|언제|다음|앞으로|내일|모레|이번주|나중/.test(q) ? answerFuture(hit) : answerMember(hit);
+  const f = S.faq.find(x => (x.keys||'').split(/[,，]/).map(nospace).filter(Boolean).some(k => q.includes(k)));
+  if (f && f.answer) return f.answer;
+  if (/너누구|넌누구|이름이뭐|너이름|누구세요|누구니|누구야\?*$/.test(q) && !people().some(m => q.includes(nospace(m.name||'~~')))) return `저는 ${S.charName||'말동이'}예요. 할머니하고 이야기하는 친구예요.`;
+  if (/고마워|감사/.test(q)) return '아니에요, 할머니. 저도 좋아요.';
   if (/몇시|시간|시계|무슨요일|며칠|날짜/.test(q)) return answerNow();
   if (/계획|예정|앞으로|내일|모레|이번주|나중|다음/.test(q)) return answerFuture(null);
   if (/오늘|일정|스케줄|뭐해야|뭐할/.test(q)) return answerToday();
@@ -276,7 +297,7 @@ function answer(q) {
   if (/여기|어디야|어딘|어디예요|어디에요/.test(q)) return answerWhere();
   if (/집|가고싶|가야|보고싶|무서|불안|걱정|외로/.test(q))
     return `${S.comfort}${S.phone?'\n보고 싶으면 전화할 수 있어요. '+S.phone:''}`;
-  return '네, 할머니. 잘 들었어요.\n다시 한 번 말씀해 주세요.';
+  return '네, 할머니. 잘 들었어요.\n그건 제가 잘 몰라서, 가족한테 물어볼게요.';
 }
 function renderPeople() {}
 $('char').onclick = () => $('mic').click();
@@ -303,8 +324,8 @@ function routineHTML(r) {
   return `<div class="rt"><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" class="r_day" value="${i}" ${r.days.includes(i)?'checked':''}>${d}</label>`).join('')}</div>
   <div class="row"><div><label>시작</label><input type="time" class="r_start" value="${esc(r.start)}"></div>
   <div><label>끝</label><input type="time" class="r_end" value="${esc(r.end)}"></div></div>
-  <div class="row"><div><label>어디에</label><input class="r_where" value="${esc(r.where)}" placeholder="학교 (예: 학교, 회사, 집)"></div>
-  <div><label>뭐 해</label><input class="r_doing" value="${esc(r.doing)}" placeholder="공부해요 (끝까지 문장으로)"></div></div>
+  <div class="row"><div><label>어디에</label><input class="r_where" value="${esc(r.where)}" placeholder="학교 (비워도 돼요)"></div>
+  <div><label>뭐 해</label><input class="r_doing" value="${esc(r.doing)}" placeholder="공부해요 / 집에 와요 (문장으로)"></div></div>
   <button class="small danger" onclick="this.closest('.rt').remove()" style="margin-top:6px">이 일과 삭제</button></div>`;
 }
 function memberHTML(m) {
@@ -342,10 +363,17 @@ function collect() {
         where: r.querySelector('.r_where').value.trim(), doing: r.querySelector('.r_doing').value.trim() }))
     };
   });
+  S.faq = [...document.querySelectorAll('#faq .fq')].map(el => ({keys: el.querySelector('.f_keys').value.trim(), answer: el.querySelector('.f_answer').value.trim()})).filter(f => f.keys && f.answer);
   S.events = [...document.querySelectorAll('#events .ev')].map(el => ({
     date: el.querySelector('.e_date').value, time: el.querySelector('.e_time').value,
     who: el.querySelector('.e_who').value.trim(), text: el.querySelector('.e_text').value.trim() })).filter(e => e.date && e.text);
 }
+function faqHTML(f) {
+  return `<div class="box fq"><label>질문에 들어갈 단어 (쉼표로 여러 개)</label><input class="f_keys" value="${esc(f.keys)}" placeholder="나이, 몇 살">
+  <label>대답</label><textarea class="f_answer" placeholder="할머니는 아흔 한 살이세요.">${esc(f.answer)}</textarea>
+  <button class="small danger" onclick="this.closest('.fq').remove()" style="margin-top:6px">삭제</button></div>`;
+}
+$('addFaq').onclick = () => $('faq').insertAdjacentHTML('beforeend', faqHTML({keys:'',answer:''}));
 function fillVoices() {
   const sel = $('s_voice'), l = koVoices();
   sel.innerHTML = l.length ? l.map((v,i) => `<option value="${esc(v.voiceURI)}">목소리 ${i+1} (${esc(v.name)})</option>`).join('') : '<option value="">한국어 목소리를 못 찾았어요</option>';
@@ -361,6 +389,7 @@ function fill() {
   fields.forEach(f => $('s_'+f).value = S[f] || '');
   $('members').innerHTML = S.members.map(memberHTML).join('');
   $('events').innerHTML = S.events.map(eventHTML).join('');
+  $('faq').innerHTML = S.faq.map(faqHTML).join('');
 }
 function openSettings() {
   if (S.pin) { $('pinIn').value = ''; $('pinDlg').showModal(); return; }
