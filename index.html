@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>말동무</title>
+<meta name="claude:search" content="Large-text companion page for an elderly person: big buttons answer repeated questions such as where am I, where is everyone, what is on today and what is planned, reading answers aloud in Korean from family-entered schedules. Includes a hidden family settings panel. Also called a memory-care helper or reminder board.">
+<style>
+  :root { --bg:#fff8ec; --card:#fff; --ink:#3b2f22; --accent:#e07a2f; --accent2:#2f8f6b; --line:#f0dfc4; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  body { display:flex; flex-direction:column; padding:12px; gap:10px; max-width:720px; margin:0 auto; min-height:100vh; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; }
+  .clock { font-size:clamp(28px,8vw,46px); font-weight:800; line-height:1.25; }
+  .clock small { display:block; font-size:.55em; font-weight:600; opacity:.8; }
+  #gear { background:none; border:0; font-size:26px; opacity:.2; padding:8px; }
+  .bubble { background:var(--card); border:3px solid var(--line); border-radius:26px; padding:20px 22px;
+    font-size:clamp(25px,6.4vw,40px); font-weight:700; line-height:1.55; min-height:170px; flex:1;
+    display:flex; align-items:center; white-space:pre-line; box-shadow:0 4px 14px #0001; }
+  .grid,.people { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:22px; padding:20px 8px;
+    font-size:clamp(20px,5vw,30px); font-weight:800; font-family:inherit; box-shadow:0 4px 0 #b95f1d; }
+  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #b95f1d; }
+  .btn.green { background:var(--accent2); box-shadow:0 4px 0 #1f6d50; }
+  .btn.purple { background:#7a5cc2; box-shadow:0 4px 0 #5a3f9b; }
+  .btn.wide { grid-column:1 / -1; }
+  #mic.on { background:#d63b3b; box-shadow:0 4px 0 #9b2626; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.7; } }
+
+  dialog { width:min(96vw,700px); max-height:94vh; border:0; border-radius:18px; padding:16px; font-size:16px; color:var(--ink); }
+  dialog::backdrop { background:#0007; }
+  h2,h3 { margin:6px 0; }
+  label { display:block; font-weight:700; margin:9px 0 3px; font-size:15px; }
+  input,textarea { width:100%; font:inherit; padding:9px; border:2px solid var(--line); border-radius:10px; background:#fff; }
+  textarea { min-height:64px; }
+  .box { border:2px solid var(--line); border-radius:14px; padding:10px; margin:10px 0; background:#fffdf8; }
+  .rt { border-top:1px dashed var(--line); margin-top:8px; padding-top:6px; }
+  .row { display:flex; gap:8px; align-items:end; } .row > * { flex:1; min-width:0; }
+  .days { display:flex; gap:2px; flex-wrap:wrap; margin:4px 0; }
+  .days label { display:inline-flex; align-items:center; gap:2px; margin:0; font-weight:600; background:#f6efe0; border-radius:8px; padding:4px 7px; }
+  .days input { width:auto; }
+  .small { font-size:15px; padding:10px 14px; border-radius:12px; border:0; background:#eee; font-family:inherit; font-weight:700; }
+  .small.primary { background:var(--accent2); color:#fff; }
+  .small.danger { background:#fbe0e0; color:#a22; }
+  .hint { font-size:13.5px; opacity:.7; margin:3px 0; }
+
+  body { gap:8px; padding:8px; }
+  .stage { display:flex; flex-direction:column; align-items:center; flex:0 0 auto; }
+  #char { width:min(60vw,280px,32vh); height:auto; cursor:pointer; }
+  #char .blink { animation:blink 4.5s infinite; transform-origin:center; transform-box:fill-box; }
+  @keyframes blink { 0%,94%,100% { transform:scaleY(1); } 97% { transform:scaleY(.1); } }
+  #char.talk { animation:bob .5s infinite alternate; }
+  @keyframes bob { to { transform:translateY(-6px); } }
+  #mouthClosed { display:block; } #mouthOpen { display:none; }
+  #char.open #mouthClosed { display:none; } #char.open #mouthOpen { display:block; }
+  .cap { font-size:18px; opacity:.55; text-align:center; min-height:1.4em; padding:0 6px; white-space:pre-line; max-height:5.5em; overflow:auto; }
+  .big { display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1; }
+  .bb { background:#ffd23f; color:#2b1d0e; border:5px solid #2b1d0e; border-radius:28px; font-family:inherit; font-weight:900;
+    font-size:clamp(28px,8.5vw,48px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:17vh; line-height:1.15; }
+  .bb .ic { font-size:1.9em; line-height:1; }
+  .bb:active { background:#ffb300; transform:scale(.97); }
+  .bb.b2 { background:#9fe0c0; } .bb.b3 { background:#ffc2d1; } .bb.b4 { background:#b9d7ff; }
+  .bar { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .bar .bb { min-height:14vh; }
+  .bb.mic { background:#ff5a4d; color:#fff; border-color:#7a1d16; }
+  .bb.mic.on { animation:pulse 1s infinite; }
+  #famScreen { position:fixed; inset:0; background:var(--bg); padding:10px; display:none; flex-direction:column; gap:10px; z-index:5; overflow:auto; }
+  #famScreen.show { display:flex; }
+  #famScreen .bb { min-height:16vh; }
+</style>
+</head>
+<body>
+
+<button id="gear" aria-label="가족 설정 (2초 길게 누르기)" style="position:fixed;top:2px;right:2px;z-index:3">⚙</button>
+<div class="stage">
+<svg id="char" viewBox="0 0 300 300" role="img" aria-label="말동이">
+  <circle cx="62" cy="68" r="38" fill="#a8693a" stroke="#2b1d0e" stroke-width="8"/><circle cx="62" cy="68" r="16" fill="#e8b98a"/>
+  <circle cx="238" cy="68" r="38" fill="#a8693a" stroke="#2b1d0e" stroke-width="8"/><circle cx="238" cy="68" r="16" fill="#e8b98a"/>
+  <circle cx="150" cy="160" r="128" fill="#d99a5b" stroke="#2b1d0e" stroke-width="9"/>
+  <ellipse cx="150" cy="195" rx="70" ry="52" fill="#f6dcb8"/>
+  <g class="blink"><circle cx="105" cy="140" r="18" fill="#2b1d0e"/><circle cx="195" cy="140" r="18" fill="#2b1d0e"/>
+  <circle cx="111" cy="133" r="6" fill="#fff"/><circle cx="201" cy="133" r="6" fill="#fff"/></g>
+  <circle cx="68" cy="190" r="17" fill="#ff8fa3" opacity=".75"/><circle cx="232" cy="190" r="17" fill="#ff8fa3" opacity=".75"/>
+  <ellipse cx="150" cy="176" rx="17" ry="12" fill="#2b1d0e"/>
+  <path id="mouthClosed" d="M112 208 Q150 244 188 208" fill="none" stroke="#2b1d0e" stroke-width="9" stroke-linecap="round"/>
+  <g id="mouthOpen"><ellipse cx="150" cy="222" rx="30" ry="22" fill="#7a1d16" stroke="#2b1d0e" stroke-width="8"/><ellipse cx="150" cy="232" rx="16" ry="8" fill="#ff8fa3"/></g>
+</svg>
+<div class="cap" id="bubble"></div>
+</div>
+<button class="bb mic" id="mic" style="flex:1;min-height:30vh;width:100%"><span class="ic">🎤</span>말하기</button>
+
+<dialog id="pinDlg"><h3>비밀번호</h3><input id="pinIn" type="password" inputmode="numeric" maxlength="4">
+  <div class="row" style="margin-top:10px"><button class="small primary" id="pinOk">확인</button><button class="small" id="pinNo">취소</button></div></dialog>
+<dialog id="dlg">
+  <h2>가족 설정</h2>
+  <p class="hint">적은 내용은 <b>이 폰 안에만</b> 저장돼. 인터넷으로 어디에도 안 올라가.</p>
+
+  <label>할머니 부르는 말</label><input id="s_name" placeholder="할머니">
+  <label>캐릭터 이름</label><input id="s_charName" placeholder="말동이">
+  <label>지금 계신 곳 (여기가 어디야? 에 대한 대답)</label>
+  <input id="s_here" placeholder="서울 손녀집">
+  <label>그곳 설명 (선택)</label>
+  <textarea id="s_hereDesc" placeholder="며칠 놀러 왔어요. 편하게 계세요. 우리 집엔 토요일에 가요."></textarea>
+  <h3>목소리</h3>
+  <p class="hint">폰에 설치된 한국어 목소리 중에서 고를 수 있어. 들어보고 제일 부드러운 걸로.</p>
+  <label>목소리 고르기</label><select id="s_voice" style="width:100%;font:inherit;padding:9px;border:2px solid var(--line);border-radius:10px"></select>
+  <label>말 속도 (왼쪽이 느림)</label><input type="range" id="s_rate" min="0.6" max="1.2" step="0.05">
+  <label>목소리 높낮이 (왼쪽이 낮고 차분함)</label><input type="range" id="s_pitch" min="0.7" max="1.3" step="0.05">
+  <button class="small primary" id="vtest" style="margin-top:8px">▶ 들어보기</button>
+  <label>불안해하실 때 해줄 말</label>
+  <textarea id="s_comfort" placeholder="걱정 마세요. 가족들이 다 곁에 있어요. 모두 할머니를 사랑해요."></textarea>
+  <label>연락처 (선택)</label><input id="s_phone" placeholder="큰딸 영희 010-0000-0000">
+
+  <h3>가족 한 명씩</h3>
+  <p class="hint">'요일별 일과'를 적어두면 "지금 시간"에 맞춰 알아서 대답해줘. 예: 월~금 08:30~15:30 학교 / 공부</p>
+  <div id="members"></div>
+  <button class="small" id="addMember">+ 가족 추가</button>
+
+  <h3>앞으로 일정 / 계획</h3>
+  <p class="hint">날짜가 지나면 알아서 사라져. 누구 일정인지 비워두면 모두 해당.</p>
+  <div id="events"></div>
+  <button class="small" id="addEvent">+ 일정 추가</button>
+
+  <h3>잠금 / 백업</h3>
+  <label>설정 비밀번호 (숫자 4자리, 선택)</label><input id="s_pin" inputmode="numeric" maxlength="4">
+  <label>백업 / 다른 폰으로 옮기기</label>
+  <textarea id="io" placeholder="내보내기를 누르면 여기에 내용이 나와. 다른 폰에서 붙여넣고 가져오기."></textarea>
+  <div class="row"><button class="small" id="exp">내보내기</button><button class="small" id="imp">가져오기</button></div>
+
+  <div class="row" style="margin-top:16px">
+    <button class="small primary" id="save">저장</button>
+    <button class="small" id="close">닫기</button>
+  </div>
+</dialog>
+
+<script>
+const KEY = 'halmae.v2';
+const DAYS = ['일','월','화','수','목','금','토'];
+const defaults = {
+  name:'할머니', here:'', hereDesc:'', voiceURI:'', rate:0.9, pitch:1.0, hereDesc:'', comfort:'걱정 마세요. 가족들이 다 곁에 있어요. 모두 할머니를 사랑해요.', phone:'', pin:'',
+  members:[], events:[]
+};
+let S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const $ = id => document.getElementById(id);
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const nospace = s => (s||'').replace(/\s/g,'');
+
+/* ---------- 말하기 ---------- */
+let voice = null;
+const koVoices = () => speechSynthesis.getVoices().filter(v => v.lang.replace('_','-').toLowerCase().startsWith('ko'));
+function pickVoice() { const l = koVoices(); voice = l.find(v => v.voiceURI === S.voiceURI) || l[0] || null; }
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+let mouthT = null, speaking = 0;
+function mouth(on) {
+  const c = $('char'); clearInterval(mouthT);
+  if (on) { c.classList.add('talk'); mouthT = setInterval(() => c.classList.toggle('open'), 150); }
+  else { c.classList.remove('talk','open'); }
+}
+function say(text) {
+  $('bubble').textContent = text;
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const parts = text.split(/\n+|(?<=[.!?])\s+/).map(x => x.replace(/^[·\s]+/, '').trim()).filter(Boolean);
+  const my = ++speaking; mouth(true);
+  parts.forEach((p, i) => {
+    const u = new SpeechSynthesisUtterance(p);
+    u.lang = 'ko-KR'; if (voice) u.voice = voice;
+    u.rate = +S.rate || 0.9; u.pitch = +S.pitch || 1.0; u.volume = 1;
+    if (i === parts.length-1) { u.onend = u.onerror = () => { if (my === speaking) mouth(false); }; }
+    speechSynthesis.speak(u);
+  });
+}
+/* ---------- 시간 도구 ---------- */
+const partOfDay = h => h<5?'새벽':h<12?'아침':h<18?'오후':h<21?'저녁':'밤';
+function timeText(hhmm) {
+  const [h,m] = hhmm.split(':').map(Number), h12 = h%12===0?12:h%12;
+  return `${partOfDay(h)} ${h12}시${m?' '+m+'분':''}`;
+}
+const toMin = hhmm => { const [h,m] = hhmm.split(':').map(Number); return h*60+m; };
+const josa = (w,a,b) => { const c = w.charCodeAt(w.length-1)-0xAC00; return (c>=0&&c<=11171&&c%28!==0)?a:b; };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function dayLabel(dateStr) {
+  const t = new Date(); t.setHours(0,0,0,0);
+  const d = new Date(dateStr+'T00:00:00'), diff = Math.round((d-t)/86400000);
+  if (diff===0) return '오늘'; if (diff===1) return '내일'; if (diff===2) return '모레';
+  return `${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`;
+}
+
+/* ---------- 가족 상태 계산 ---------- */
+const named = m => m.call || m.name;
+const people = () => S.members.filter(m => m.name || m.call);
+function routinesOn(m, dow) { return (m.routines||[]).filter(r => r.start && r.end && r.days.includes(dow)); }
+function currentRoutine(m) {
+  const d = new Date(), dow = d.getDay(), now = d.getHours()*60+d.getMinutes();
+  return (m.routines||[]).find(r => {
+    if (!r.start || !r.end) return false;
+    const s = toMin(r.start), e = toMin(r.end);
+    if (s < e) return r.days.includes(dow) && now >= s && now < e;
+    // 밤을 넘기는 일과 (예: 22:00~06:00)
+    return (r.days.includes(dow) && now >= s) || (r.days.includes((dow+6)%7) && now < e);
+  });
+}
+function nextRoutine(m) {
+  const d = new Date(), dow = d.getDay(), now = d.getHours()*60+d.getMinutes();
+  return routinesOn(m, dow).filter(r => toMin(r.start) > now).sort((a,b) => toMin(a.start)-toMin(b.start))[0];
+}
+function nowLine(m) {
+  const n = named(m), I = josa(n,'이','가'), W = josa(n,'은','는');
+  const act = r => [r.where ? r.where+(r.doing?'에서':'에 있어요') : '', r.doing||''].filter(Boolean).join(' ');
+  const ov = m.override && m.overrideAt && (Date.now()-m.overrideAt < 4*3600*1000) ? m.override : '';
+  let s;
+  if (ov) s = `${n}${I} 지금 ${ov}.`;
+  else {
+    const r = currentRoutine(m);
+    s = r ? `${n}${W} 지금 ${act(r)||'바쁜 시간이에요'}.` : `${n}${W} 지금은 따로 정해진 일이 없어서, 편하게 지내고 있을 거예요.`;
+  }
+  const nx = nextRoutine(m);
+  if (nx && act(nx)) s += ` ${timeText(nx.start)}에는 ${act(nx)}.`;
+  return s;
+}
+function eventsFor(m, from, to) {
+  const todayStr = ymd(new Date());
+  return S.events.filter(e => e.date && e.date >= from && e.date <= to && e.date >= todayStr)
+    .filter(e => !m || !e.who || nospace(e.who).includes(nospace(m.name)) || (m.call && nospace(e.who).includes(nospace(m.call))) || (m.name && nospace(m.name).includes(nospace(e.who))))
+    .sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+}
+const evLine = e => `${dayLabel(e.date)} ${e.time?timeText(e.time)+' ':''}${e.who?e.who+' ':''}${e.text}`;
+
+/* ---------- 대답 ---------- */
+function answerWhere() {
+  const here = S.here ? `지금은 ${S.here}에 와 있어요.` : '여기는 안전하고 편안한 곳이에요.';
+  return [here, S.hereDesc, S.comfort].filter(Boolean).join('\n');
+}
+function answerMember(m) {
+  const lines = [nowLine(m)];
+  const up = eventsFor(m, ymd(new Date()), '9999-12-31')[0];
+  if (up) lines.push(`다음 일정이에요. ${evLine(up)}.`);
+  lines.push('걱정 마세요, 아무 일 없어요.');
+  return lines.join('\n');
+}
+function answerEveryone() {
+  const ms = people();
+  if (!ms.length) return `다들 잘 지내고 있어요. ${S.comfort}`;
+  return ms.map(nowLine).join('\n');
+}
+function answerToday() {
+  const d = new Date(), dow = d.getDay(), t = ymd(d);
+  const items = [];
+  S.events.filter(e => e.date === t).forEach(e => items.push([e.time||'00:00', `${e.time?timeText(e.time)+' ':''}${e.who?e.who+' ':''}${e.text}`]));
+  people().forEach(m => routinesOn(m, dow).forEach(r =>
+    items.push([r.start, `${timeText(r.start)}~${timeText(r.end)} ${named(m)} ${r.where||''} ${r.doing||''}`.replace(/\s+/g,' ').trim()])));
+  items.sort((a,b) => a[0].localeCompare(b[0]));
+  const head = `오늘은 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[dow]}요일이고, 지금은 ${timeText(d.getHours()+':'+d.getMinutes())}이에요.`;
+  return items.length ? head+'\n'+items.map(i=>'· '+i[1]).join('\n') : head+'\n오늘은 특별한 일정 없이 편하게 쉬어요.';
+}
+function answerFuture(m) {
+  const t = ymd(new Date()), end = new Date(); end.setDate(end.getDate()+30);
+  const ev = eventsFor(m, t, ymd(end)).filter(e => e.date > t || !e.time || true).slice(0,6);
+  if (!ev.length) return (m? named(m)+' 일정은':'앞으로 정해진 계획은')+' 아직 없어요.\n걱정 안 해도 돼요.';
+  return (m? named(m)+' 계획이에요.\n':'앞으로 계획이에요.\n') + ev.map(e => '· '+evLine(e)).join('\n');
+}
+function answerNow() {
+  const d = new Date();
+  return `지금은 ${partOfDay(d.getHours())} ${timeText(d.getHours()+':'+d.getMinutes()).split(' ').slice(1).join(' ')}이에요.\n오늘은 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일이에요.`;
+}
+
+function answer(q) {
+  q = nospace(q);
+  const hit = people().find(m => (m.name && q.includes(nospace(m.name))) || (m.call && q.includes(nospace(m.call))));
+  if (hit) return /계획|예정|언제|다음|앞으로|내일|모레|이번주|나중/.test(q) ? answerFuture(hit) : answerMember(hit);
+  if (/몇시|시간|시계|무슨요일|며칠|날짜/.test(q)) return answerNow();
+  if (/계획|예정|앞으로|내일|모레|이번주|나중|다음/.test(q)) return answerFuture(null);
+  if (/오늘|일정|스케줄|뭐해야|뭐할/.test(q)) return answerToday();
+  if (/누구|뭐해|뭐하|다들|식구|가족|어디갔|어디에/.test(q)) return answerEveryone();
+  if (/여기|어디야|어딘|어디예요|어디에요/.test(q)) return answerWhere();
+  if (/집|가고싶|가야|보고싶|무서|불안|걱정|외로/.test(q))
+    return `${S.comfort}${S.phone?'\n보고 싶으면 전화할 수 있어요. '+S.phone:''}`;
+  return '네, 할머니. 잘 들었어요.\n다시 한 번 말씀해 주세요.';
+}
+function renderPeople() {}
+$('char').onclick = () => $('mic').click();
+
+/* ---------- 마이크 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $('mic');
+if (!SR) mic.onclick = () => say('이 화면에서는 말로 물어볼 수 없어요. 가족에게 알려주세요.');
+else {
+  const rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; let on = false;
+  rec.onresult = e => say(answer(e.results[0][0].transcript));
+  rec.onend = () => { on = false; mic.classList.remove('on'); mic.innerHTML = '<span class="ic">🎤</span>말하기'; };
+  rec.onerror = () => rec.onend();
+  mic.onclick = () => {
+    if (on) { rec.stop(); return; }
+    speechSynthesis.cancel(); on = true; mic.classList.add('on'); mic.innerHTML = '<span class="ic">👂</span>듣고 있어요';
+    try { rec.start(); } catch(e) {}
+  };
+}
+
+/* ---------- 설정 화면 ---------- */
+const fields = ['name','charName','here','hereDesc','comfort','phone','pin'];
+function routineHTML(r) {
+  return `<div class="rt"><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" class="r_day" value="${i}" ${r.days.includes(i)?'checked':''}>${d}</label>`).join('')}</div>
+  <div class="row"><div><label>시작</label><input type="time" class="r_start" value="${esc(r.start)}"></div>
+  <div><label>끝</label><input type="time" class="r_end" value="${esc(r.end)}"></div></div>
+  <div class="row"><div><label>어디에</label><input class="r_where" value="${esc(r.where)}" placeholder="학교 (예: 학교, 회사, 집)"></div>
+  <div><label>뭐 해</label><input class="r_doing" value="${esc(r.doing)}" placeholder="공부해요 (끝까지 문장으로)"></div></div>
+  <button class="small danger" onclick="this.closest('.rt').remove()" style="margin-top:6px">이 일과 삭제</button></div>`;
+}
+function memberHTML(m) {
+  return `<div class="box member">
+    <div class="row"><div><label>이름</label><input class="m_name" value="${esc(m.name)}" placeholder="민지"></div>
+    <div><label>할머니가 부르는 말</label><input class="m_call" value="${esc(m.call)}" placeholder="손녀 / 큰딸"></div></div>
+    <label>지금 평소와 다른 상황 (4시간 뒤 자동으로 사라져)</label>
+    <input class="m_override" value="${esc(m.override&&m.overrideAt&&Date.now()-m.overrideAt<4*3600e3?m.override:'')}" placeholder="병원에 갔어요 / 장 보러 나갔어요">
+    <div class="routines">${(m.routines||[]).map(routineHTML).join('')}</div>
+    <button class="small" onclick="addRoutine(this)" style="margin-top:6px">+ 요일별 일과 추가</button>
+    <button class="small danger" onclick="this.closest('.member').remove()" style="margin-top:6px">이 가족 삭제</button></div>`;
+}
+function eventHTML(e) {
+  return `<div class="box ev"><div class="row"><div><label>날짜</label><input type="date" class="e_date" value="${esc(e.date)}"></div>
+  <div><label>시간(선택)</label><input type="time" class="e_time" value="${esc(e.time)}"></div></div>
+  <div class="row"><div><label>누구</label><input class="e_who" value="${esc(e.who)}" placeholder="비우면 모두"></div>
+  <div><label>무슨 일</label><input class="e_text" value="${esc(e.text)}" placeholder="병원 가요"></div></div>
+  <button class="small danger" onclick="this.closest('.ev').remove()" style="margin-top:6px">삭제</button></div>`;
+}
+window.addRoutine = btn => {
+  btn.previousElementSibling.insertAdjacentHTML('beforeend', routineHTML({days:[1,2,3,4,5],start:'',end:'',where:'',doing:''}));
+};
+function collect() {
+  fields.forEach(f => S[f] = $('s_'+f).value.trim());
+  S.voiceURI = $('s_voice').value; S.rate = +$('s_rate').value; S.pitch = +$('s_pitch').value; pickVoice();
+  S.members = [...document.querySelectorAll('#members .member')].map(el => {
+    const ov = el.querySelector('.m_override').value.trim();
+    const old = S.members.find(x => x.name === el.querySelector('.m_name').value.trim());
+    return {
+      name: el.querySelector('.m_name').value.trim(), call: el.querySelector('.m_call').value.trim(),
+      override: ov, overrideAt: ov ? (old && old.override===ov && old.overrideAt ? old.overrideAt : Date.now()) : 0,
+      routines: [...el.querySelectorAll('.rt')].map(r => ({
+        days: [...r.querySelectorAll('.r_day:checked')].map(c => +c.value),
+        start: r.querySelector('.r_start').value, end: r.querySelector('.r_end').value,
+        where: r.querySelector('.r_where').value.trim(), doing: r.querySelector('.r_doing').value.trim() }))
+    };
+  });
+  S.events = [...document.querySelectorAll('#events .ev')].map(el => ({
+    date: el.querySelector('.e_date').value, time: el.querySelector('.e_time').value,
+    who: el.querySelector('.e_who').value.trim(), text: el.querySelector('.e_text').value.trim() })).filter(e => e.date && e.text);
+}
+function fillVoices() {
+  const sel = $('s_voice'), l = koVoices();
+  sel.innerHTML = l.length ? l.map((v,i) => `<option value="${esc(v.voiceURI)}">목소리 ${i+1} (${esc(v.name)})</option>`).join('') : '<option value="">한국어 목소리를 못 찾았어요</option>';
+  if (S.voiceURI) sel.value = S.voiceURI;
+  $('s_rate').value = S.rate; $('s_pitch').value = S.pitch;
+}
+$('vtest').onclick = () => {
+  const keep = [S.voiceURI,S.rate,S.pitch]; S.voiceURI = $('s_voice').value; S.rate = $('s_rate').value; S.pitch = $('s_pitch').value;
+  pickVoice(); say('안녕하세요, 할머니. 저는 말동이예요. 오늘도 같이 있을게요.'); [S.voiceURI,S.rate,S.pitch] = keep; pickVoice();
+};
+function fill() {
+  fillVoices();
+  fields.forEach(f => $('s_'+f).value = S[f] || '');
+  $('members').innerHTML = S.members.map(memberHTML).join('');
+  $('events').innerHTML = S.events.map(eventHTML).join('');
+}
+function openSettings() {
+  if (S.pin) { $('pinIn').value = ''; $('pinDlg').showModal(); return; }
+  showSettings();
+}
+function showSettings() { fill(); $('io').value = ''; $('dlg').showModal(); }
+$('pinOk').onclick = () => { if ($('pinIn').value === S.pin) { $('pinDlg').close(); showSettings(); } else { $('pinIn').value = ''; $('pinIn').placeholder = '틀렸어요'; } };
+$('pinNo').onclick = () => $('pinDlg').close();
+let t = null;
+$('gear').addEventListener('pointerdown', () => { t = setTimeout(openSettings, 2000); });
+['pointerup','pointerleave','pointercancel'].forEach(ev => $('gear').addEventListener(ev, () => clearTimeout(t)));
+$('addMember').onclick = () => { collect(); S.members.push({name:'',call:'',routines:[]}); fill(); };
+$('addEvent').onclick = () => { collect(); S.events.push({date:ymd(new Date()),time:'',who:'',text:''}); $('events').insertAdjacentHTML('beforeend', eventHTML(S.events.pop())); };
+$('save').onclick = () => { collect(); localStorage.setItem(KEY, JSON.stringify(S)); renderPeople(); $('dlg').close(); greet(); };
+$('close').onclick = () => $('dlg').close();
+$('exp').onclick = () => { collect(); $('io').value = JSON.stringify(S); $('io').select(); };
+$('imp').onclick = () => {
+  try { S = Object.assign({}, defaults, JSON.parse($('io').value)); fill(); $('io').placeholder = '가져왔어. 아래 저장을 눌러줘.'; $('io').value = ''; }
+  catch(e) { $('io').placeholder = '내용이 올바르지 않아.'; }
+};
+
+function greet() { $('bubble').textContent = `${S.name}, 저는 ${S.charName||'말동이'}예요.\n빨간 버튼을 누르고 말씀하세요.`; }
+renderPeople(); greet();
+</script>
+</body>
+</html>
